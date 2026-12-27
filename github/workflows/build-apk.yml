@@ -1,1 +1,32 @@
-build-apk.yml
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Find the project (unzips an uploaded zip if needed)
+        run: |
+          if [ ! -f settings.gradle.kts ]; then
+            for z in *.zip; do [ -f "$z" ] && unzip -oq "$z" -d unpacked; done
+          fi
+          f=$(find . -name settings.gradle.kts | head -1)
+          test -n "$f" || { echo "No Android project found"; exit 1; }
+          echo "PROJECT=$(dirname "$f")" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.9'
+      - name: Build debug APK
+        run: gradle -p "$PROJECT" assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v5
+        with:
+          name: HideGuard-apk
+          path: '**/build/outputs/apk/debug/*.apk'
+          if-no-files-found: error
+
